@@ -1,0 +1,209 @@
+version: "3.8"
+
+# ╔══════════════════════════════════════════════════════════════════╗
+# ║   Android Maps Review — Stack completo de microservicios         ║
+# ║                                                                  ║
+# ║   Servicios:                                                     ║
+# ║     emulator-1/2/3  — Emuladores Android 10 con Play Store      ║
+# ║     appium-1/2/3    — Servidores Appium (uno por emulador)       ║
+# ║     api             — API REST FastAPI (puerto 8000)             ║
+# ║                                                                  ║
+# ║   Uso:                                                           ║
+# ║     docker compose up -d          → arrancar todo                ║
+# ║     docker compose up -d api      → solo la API                  ║
+# ║     docker compose logs -f api    → ver logs en tiempo real      ║
+# ║     docker compose down           → parar todo                   ║
+# ╚══════════════════════════════════════════════════════════════════╝
+
+networks:
+  android-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
+
+volumes:
+  emulator-1-data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_DIR:-/home/${USER}/android-data}/emulator-1
+  emulator-2-data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_DIR:-/home/${USER}/android-data}/emulator-2
+  emulator-3-data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_DIR:-/home/${USER}/android-data}/emulator-3
+  logs:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_DIR:-/home/${USER}/android-data}/logs
+
+# ──────────────────────────────────────────────────────────────────
+services:
+
+  # ── EMULADORES ──────────────────────────────────────────────────
+  emulator-1:
+    image: android-emulator-store-29
+    container_name: emulator-1
+    restart: "no"
+    devices:
+      - /dev/kvm:/dev/kvm
+    ports:
+      - "5555:5555"
+    environment:
+      MEMORY: ${EMU_MEMORY:-6144}
+      CORES:  ${EMU_CORES:-4}
+      DISK:   ${EMU_DISK:-122880}
+      SKIP_AUTH: "true"
+      GPU: host
+    volumes:
+      - emulator-1-data:/data
+    networks:
+      android-net:
+        ipv4_address: 172.20.0.11
+    healthcheck:
+      test: ["CMD-SHELL", "adb -s 127.0.0.1:5555 get-state | grep -q device"]
+      interval: 30s
+      timeout: 10s
+      retries: 6
+      start_period: 90s
+
+  emulator-2:
+    image: android-emulator-store-29
+    container_name: emulator-2
+    restart: "no"
+    devices:
+      - /dev/kvm:/dev/kvm
+    ports:
+      - "5556:5555"
+    environment:
+      MEMORY: ${EMU_MEMORY:-6144}
+      CORES:  ${EMU_CORES:-4}
+      DISK:   ${EMU_DISK:-122880}
+      SKIP_AUTH: "true"
+      GPU: host
+    volumes:
+      - emulator-2-data:/data
+    networks:
+      android-net:
+        ipv4_address: 172.20.0.12
+    healthcheck:
+      test: ["CMD-SHELL", "adb -s 127.0.0.1:5556 get-state | grep -q device"]
+      interval: 30s
+      timeout: 10s
+      retries: 6
+      start_period: 90s
+
+  emulator-3:
+    image: android-emulator-store-29
+    container_name: emulator-3
+    restart: "no"
+    devices:
+      - /dev/kvm:/dev/kvm
+    ports:
+      - "5557:5555"
+    environment:
+      MEMORY: ${EMU_MEMORY:-6144}
+      CORES:  ${EMU_CORES:-4}
+      DISK:   ${EMU_DISK:-122880}
+      SKIP_AUTH: "true"
+      GPU: host
+    volumes:
+      - emulator-3-data:/data
+    networks:
+      android-net:
+        ipv4_address: 172.20.0.13
+    healthcheck:
+      test: ["CMD-SHELL", "adb -s 127.0.0.1:5557 get-state | grep -q device"]
+      interval: 30s
+      timeout: 10s
+      retries: 6
+      start_period: 90s
+
+  # ── APPIUM ──────────────────────────────────────────────────────
+  appium-1:
+    image: appium/appium:latest
+    container_name: appium-1
+    restart: "no"
+    ports:
+      - "4723:4723"
+    command: >
+      appium --port 4723 --base-path /wd/hub
+      --allow-insecure chromedriver_autodownload
+    networks:
+      android-net:
+        ipv4_address: 172.20.0.21
+    depends_on:
+      - emulator-1
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  appium-2:
+    image: appium/appium:latest
+    container_name: appium-2
+    restart: "no"
+    ports:
+      - "4724:4723"
+    command: >
+      appium --port 4723 --base-path /wd/hub
+      --allow-insecure chromedriver_autodownload
+    networks:
+      android-net:
+        ipv4_address: 172.20.0.22
+    depends_on:
+      -  emulator-2
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  appium-3:
+    image: appium/appium:latest
+    container_name: appium-3
+    restart: "no"
+    ports:
+      - "4725:4723"
+    command: >
+      appium --port 4723 --base-path /wd/hub
+      --allow-insecure chromedriver_autodownload
+    networks:
+      android-net:
+        ipv4_address: 172.20.0.23
+    depends_on:
+      -  emulator-3
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # ── API REST ────────────────────────────────────────────────────
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: android-reviews-api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      LOG_DIR:         /logs
+      COMPOSE_NETWORK: android-reviews_android-net
+    volumes:
+      - logs:/logs
+      - /var/run/docker.sock:/var/run/docker.sock  # para lanzar workers
+      - /home/piere/.android:/root/.android
+    networks:
+      android-net:
+        ipv4_address: 172.20.0.30
+    depends_on:
+      - emulator-1
+      - emulator-2
+      - emulator-3
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
