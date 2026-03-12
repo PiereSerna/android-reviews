@@ -14,4 +14,8 @@ RUN pip install --no-cache-dir fastapi uvicorn[standard]
 
 EXPOSE 8000
 
+RUN mkdir -p /root/.android
+COPY adbkey /root/.android/adbkey
+COPY adbkey.pub /root/.android/adbkey.pub
+
 CMD ["uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8000"]
