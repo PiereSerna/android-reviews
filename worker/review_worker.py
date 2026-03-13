@@ -188,25 +188,20 @@ def get_primer_negocio_con_scroll(device, logger):
     return None
 
 def abrir_ficha(device, y):
-    tap(device, 200, y, wait=3)
+    tap(device, 200, y, wait=20)
     img = screenshot(device, "neg")
     t   = ocr(img, "spa")
     del_screen(device, "neg")
-    return "Reviews" in t or "Overview" in t or "Calificar" in t
+    return any(w in t for w in ["Reviews", "Overview", "Calificar", "Información", "Opiniones", "Fotos"])
 
 def reviews_tab(device):
-    img   = screenshot(device, "rtab")
-    items = ocr_tsv(img, "spa")
-    del_screen(device, "rtab")
-    for text, x, y, w, h in items:
-        if "reviews" in text.lower() or "opiniones" in text.lower():
-            tap(device, x + w // 2, y + h // 2, wait=3)
-            return True
-    coords = find_xml(dump_xml(device), ["Reviews", "Opiniones"])
+    coords = find_xml(dump_xml(device), ["Opiniones", "Reviews", "Opinion"])
     if coords:
-        tap(device, *coords, wait=3)
+        tap(device, *coords, wait=6)
         return True
-    return False
+    # tap directo en coordenadas conocidas
+    tap(device, 277, 830, wait=6)
+    return True
 
 def estrellas(device):
     tap(device, 300, 454, wait=2)
